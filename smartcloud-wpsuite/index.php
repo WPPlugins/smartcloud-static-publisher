@@ -89,14 +89,14 @@ class HubAdmin
         if (!current_user_can('edit_css')) {
             return new WP_Error(
                 'wpsuite_theme_css_forbidden',
-                __('You are not allowed to update WP Suite Theme CSS.', 'smartcloud-static-publisher')
+                __('You are not allowed to update WP Suite Theme CSS.', 'smartcloud-wpsuite')
             );
         }
 
         if (!preg_match('/^[a-z0-9][a-z0-9-]{1,62}$/', $owner)) {
             return new WP_Error(
                 'wpsuite_theme_css_owner_invalid',
-                __('The WP Suite Theme CSS owner is invalid.', 'smartcloud-static-publisher')
+                __('The WP Suite Theme CSS owner is invalid.', 'smartcloud-wpsuite')
             );
         }
 
@@ -104,7 +104,7 @@ class HubAdmin
         if (strlen($css) > 100000 || str_contains($css, 'WPSuite managed CSS:')) {
             return new WP_Error(
                 'wpsuite_theme_css_fragment_invalid',
-                __('The WP Suite Theme CSS fragment is invalid.', 'smartcloud-static-publisher')
+                __('The WP Suite Theme CSS fragment is invalid.', 'smartcloud-wpsuite')
             );
         }
 
@@ -116,7 +116,7 @@ class HubAdmin
         if (!is_string($current)) {
             return new WP_Error(
                 'wpsuite_theme_css_replace_failed',
-                __('The WP Suite Theme CSS fragment could not be replaced.', 'smartcloud-static-publisher')
+                __('The WP Suite Theme CSS fragment could not be replaced.', 'smartcloud-wpsuite')
             );
         }
 
@@ -195,8 +195,8 @@ class HubAdmin
         $wp_customize->add_section(
             WPSUITE_CUSTOM_CSS_SECTION,
             array(
-                'title' => __('WP Suite Theme CSS', 'smartcloud-static-publisher'),
-                'description' => __('CSS saved by WordPress and loaded inside WP Suite component style scopes.', 'smartcloud-static-publisher'),
+                'title' => __('WP Suite Theme CSS', 'smartcloud-wpsuite'),
+                'description' => __('CSS saved by WordPress and loaded inside WP Suite component style scopes.', 'smartcloud-wpsuite'),
                 'priority' => 200,
             )
         );
@@ -216,8 +216,8 @@ class HubAdmin
                 $wp_customize,
                 $setting_id,
                 array(
-                    'label' => __('WP Suite Theme CSS', 'smartcloud-static-publisher'),
-                    'description' => __('Shared CSS for WP Suite components. WordPress validates the stylesheet before it is saved.', 'smartcloud-static-publisher'),
+                    'label' => __('WP Suite Theme CSS', 'smartcloud-wpsuite'),
+                    'description' => __('Shared CSS for WP Suite components. WordPress validates the stylesheet before it is saved.', 'smartcloud-wpsuite'),
                     'section' => WPSUITE_CUSTOM_CSS_SECTION,
                     'settings' => $setting_id,
                     'code_type' => 'text/css',
@@ -445,16 +445,27 @@ var WpSuite = __wpsuiteGlobal.WpSuite;
             }
 
             wp_register_script(
+                'smartcloud-wpsuite-webcrypto-vendor',
+                SMARTCLOUD_WPSUITE_URL . 'assets/js/webcrypto-vendor.min.js',
+                array(),
+                \SmartCloud\WPSuite\Hub\VERSION_WEBCRYPTO,
+                array('in_footer' => true, 'strategy' => 'defer')
+            );
+
+            wp_register_script(
                 'smartcloud-wpsuite-mantine-vendor',
                 SMARTCLOUD_WPSUITE_URL . 'assets/js/mantine-vendor.min.js',
-                array(),
+                array('react', 'react-dom'),
                 VERSION_MANTINE,
                 array('in_footer' => true, 'strategy' => 'defer')
             );
 
             $script_dependencies = array_merge(
                 $this->getAssetDependencies(SMARTCLOUD_WPSUITE_PATH . 'admin.asset.php'),
-                array('smartcloud-wpsuite-mantine-vendor')
+                array(
+                    'smartcloud-wpsuite-webcrypto-vendor',
+                    'smartcloud-wpsuite-mantine-vendor',
+                )
             );
             wp_enqueue_script('smartcloud-wpsuite-admin-script', SMARTCLOUD_WPSUITE_URL . 'admin.js', array_values(array_unique($script_dependencies)), SMARTCLOUD_WPSUITE_VERSION, array('in_footer' => true, 'strategy' => 'defer'));
 
@@ -552,15 +563,15 @@ var WpSuite = __wpsuiteGlobal.WpSuite;
     public function initRestApi()
     {
         $route = array(
-                'methods' => 'POST',
-                'callback' => array($this, 'updateSiteSettings'),
-                'permission_callback' => function () {
-                    if (!current_user_can('manage_options')) {
-                        return new WP_Error('rest_forbidden', 'Forbidden', array('status' => 403));
-                    }
-                    return true;
-                },
-            );
+            'methods' => 'POST',
+            'callback' => array($this, 'updateSiteSettings'),
+            'permission_callback' => function () {
+                if (!current_user_can('manage_options')) {
+                    return new WP_Error('rest_forbidden', 'Forbidden', array('status' => 403));
+                }
+                return true;
+            },
+        );
         register_rest_route(SMARTCLOUD_WPSUITE_CANONICAL_SLUG . '/v1', '/update-site-settings', $route);
         register_rest_route(SMARTCLOUD_WPSUITE_LEGACY_SLUG . '/v1', '/update-site-settings', $route);
     }
