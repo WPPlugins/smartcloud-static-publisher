@@ -89,14 +89,14 @@ class HubAdmin
         if (!current_user_can('edit_css')) {
             return new WP_Error(
                 'wpsuite_theme_css_forbidden',
-                __('You are not allowed to update WP Suite Theme CSS.', 'smartcloud-wpsuite')
+                __('You are not allowed to update WP Suite Theme CSS.', 'smartcloud-static-publisher')
             );
         }
 
         if (!preg_match('/^[a-z0-9][a-z0-9-]{1,62}$/', $owner)) {
             return new WP_Error(
                 'wpsuite_theme_css_owner_invalid',
-                __('The WP Suite Theme CSS owner is invalid.', 'smartcloud-wpsuite')
+                __('The WP Suite Theme CSS owner is invalid.', 'smartcloud-static-publisher')
             );
         }
 
@@ -104,7 +104,7 @@ class HubAdmin
         if (strlen($css) > 100000 || str_contains($css, 'WPSuite managed CSS:')) {
             return new WP_Error(
                 'wpsuite_theme_css_fragment_invalid',
-                __('The WP Suite Theme CSS fragment is invalid.', 'smartcloud-wpsuite')
+                __('The WP Suite Theme CSS fragment is invalid.', 'smartcloud-static-publisher')
             );
         }
 
@@ -116,7 +116,7 @@ class HubAdmin
         if (!is_string($current)) {
             return new WP_Error(
                 'wpsuite_theme_css_replace_failed',
-                __('The WP Suite Theme CSS fragment could not be replaced.', 'smartcloud-wpsuite')
+                __('The WP Suite Theme CSS fragment could not be replaced.', 'smartcloud-static-publisher')
             );
         }
 
@@ -195,8 +195,8 @@ class HubAdmin
         $wp_customize->add_section(
             WPSUITE_CUSTOM_CSS_SECTION,
             array(
-                'title' => __('WP Suite Theme CSS', 'smartcloud-wpsuite'),
-                'description' => __('CSS saved by WordPress and loaded inside WP Suite component style scopes.', 'smartcloud-wpsuite'),
+                'title' => __('WP Suite Theme CSS', 'smartcloud-static-publisher'),
+                'description' => __('CSS saved by WordPress and loaded inside WP Suite component style scopes.', 'smartcloud-static-publisher'),
                 'priority' => 200,
             )
         );
@@ -216,8 +216,8 @@ class HubAdmin
                 $wp_customize,
                 $setting_id,
                 array(
-                    'label' => __('WP Suite Theme CSS', 'smartcloud-wpsuite'),
-                    'description' => __('Shared CSS for WP Suite components. WordPress validates the stylesheet before it is saved.', 'smartcloud-wpsuite'),
+                    'label' => __('WP Suite Theme CSS', 'smartcloud-static-publisher'),
+                    'description' => __('Shared CSS for WP Suite components. WordPress validates the stylesheet before it is saved.', 'smartcloud-static-publisher'),
                     'section' => WPSUITE_CUSTOM_CSS_SECTION,
                     'settings' => $setting_id,
                     'code_type' => 'text/css',
