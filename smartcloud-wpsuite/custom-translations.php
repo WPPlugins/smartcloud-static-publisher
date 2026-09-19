@@ -108,7 +108,7 @@ final class CustomTranslationsCatalog
         if (!current_user_can('manage_options')) {
             return new WP_Error(
                 'rest_forbidden',
-                __('You are not allowed to manage WP Suite translations.', 'smartcloud-wpsuite'),
+                __('You are not allowed to manage WP Suite translations.', 'smartcloud-static-publisher'),
                 array('status' => 403)
             );
         }
@@ -263,7 +263,7 @@ final class CustomTranslationsCatalog
         if ($if_match === '') {
             return new WP_Error(
                 'wpsuite_translations_precondition_required',
-                __('An If-Match revision is required.', 'smartcloud-wpsuite'),
+                __('An If-Match revision is required.', 'smartcloud-static-publisher'),
                 array('status' => 428)
             );
         }
@@ -278,7 +278,7 @@ final class CustomTranslationsCatalog
             if (!$this->matchesRevision($if_match, $current['revision'])) {
                 return new WP_Error(
                     'wpsuite_translations_revision_conflict',
-                    __('The translation catalog changed after it was loaded.', 'smartcloud-wpsuite'),
+                    __('The translation catalog changed after it was loaded.', 'smartcloud-static-publisher'),
                     array(
                         'status' => 412,
                         'revision' => $current['revision'],
@@ -304,6 +304,27 @@ final class CustomTranslationsCatalog
                         false
                     );
                 }
+            }
+
+            if ($changed) {
+                $old_asset_url = ($this->assetUrlProvider)($current['revision']);
+                $new_asset_url = ($this->assetUrlProvider)($next['revision']);
+                do_action('smartcloud_static_publisher_resource_changed_v1', array(
+                    'contractVersion' => 1,
+                    'provider' => 'smartcloud-wpsuite-custom-translations',
+                    'blogId' => (int) get_current_blog_id(),
+                    'postId' => 0,
+                    'postType' => '',
+                    'renderUrls' => array($new_asset_url),
+                    'deleteUrls' => array(),
+                ));
+                do_action(
+                    'smartcloud_wpsuite_custom_translations_changed_v1',
+                    $current['revision'],
+                    $next['revision'],
+                    $old_asset_url,
+                    $new_asset_url
+                );
             }
 
             return $this->stateResponse($next, $changed);
@@ -335,7 +356,7 @@ final class CustomTranslationsCatalog
 
         return new WP_Error(
             'wpsuite_translations_locked',
-            __('The translation catalog is being saved by another request.', 'smartcloud-wpsuite'),
+            __('The translation catalog is being saved by another request.', 'smartcloud-static-publisher'),
             array('status' => 409)
         );
     }
@@ -518,7 +539,8 @@ final class CustomTranslationsCatalog
     {
         return new WP_Error(
             'wpsuite_translations_invalid_catalog',
-            __($message, 'smartcloud-wpsuite'),
+            // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- Every caller supplies a bounded internal validation message, never request data.
+            __($message, 'smartcloud-static-publisher'),
             array('status' => $status)
         );
     }
