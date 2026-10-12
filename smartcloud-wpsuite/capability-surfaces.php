@@ -36,16 +36,16 @@ final class CapabilitySurfaces
                 continue;
             }
             if ($found !== null && $entry !== $found) {
-                return new \WP_Error('surface_conflict', __('This tool has conflicting registrations.', 'smartcloud-wpsuite'), array('status' => 409));
+                return new \WP_Error('surface_conflict', __('This tool has conflicting registrations.', 'smartcloud-static-publisher'), array('status' => 409));
             }
             $found = $entry;
         }
         if ($found === null || !is_callable($found['surface_provider'] ?? null)) {
-            return new \WP_Error('surface_unavailable', __('This plugin does not provide a simplified surface.', 'smartcloud-wpsuite'), array('status' => 404));
+            return new \WP_Error('surface_unavailable', __('This plugin does not provide a simplified surface.', 'smartcloud-static-publisher'), array('status' => 404));
         }
         $cap = $found['surface_capability'] ?? $found['required_capability'] ?? '';
         if (!is_string($cap) || $cap === '' || !current_user_can($cap)) {
-            return new \WP_Error('surface_forbidden', __('You do not have permission to use this tool.', 'smartcloud-wpsuite'), array('status' => 403));
+            return new \WP_Error('surface_forbidden', __('You do not have permission to use this tool.', 'smartcloud-static-publisher'), array('status' => 403));
         }
         return $found;
     }
@@ -56,7 +56,7 @@ final class CapabilitySurfaces
             return $callback(...$arguments);
         } catch (\Throwable $error) {
             // A provider failure cannot expose configuration or crash the rest of WP Admin.
-            return new \WP_Error('surface_failed', __('The plugin could not complete this request. Its Advanced settings remain available.', 'smartcloud-wpsuite'), array('status' => 500));
+            return new \WP_Error('surface_failed', __('The plugin could not complete this request. Its Advanced settings remain available.', 'smartcloud-static-publisher'), array('status' => 500));
         }
     }
 
@@ -77,7 +77,7 @@ final class CapabilitySurfaces
             return $surface;
         }
         if (!$surface['can_edit'] || !is_callable($provider['surface_save'] ?? null)) {
-            return new \WP_Error('surface_read_only', __('These settings are read-only.', 'smartcloud-wpsuite'), array('status' => 403));
+            return new \WP_Error('surface_read_only', __('These settings are read-only.', 'smartcloud-static-publisher'), array('status' => 403));
         }
         $body = $request->get_json_params();
         if (!is_array($body) || array_diff(array_keys($body), array('values', 'revision'))
@@ -111,7 +111,7 @@ final class CapabilitySurfaces
         $actions = array_column($surface['actions'], null, 'id');
         $action = $actions[$body['action']] ?? null;
         if ($action === null || !is_callable($provider['surface_action'] ?? null)) {
-            return new \WP_Error('surface_action_unavailable', __('This action is not available.', 'smartcloud-wpsuite'), array('status' => 403));
+            return new \WP_Error('surface_action_unavailable', __('This action is not available.', 'smartcloud-static-publisher'), array('status' => 403));
         }
         if (!$this->validInput($body['input'] ?? array(), $action['fields'])) {
             return $this->invalidInput();
@@ -154,12 +154,12 @@ final class CapabilitySurfaces
 
     private function invalidInput(): \WP_Error
     {
-        return new \WP_Error('surface_invalid_input', __('Only the displayed fields and actions may be changed.', 'smartcloud-wpsuite'), array('status' => 400));
+        return new \WP_Error('surface_invalid_input', __('Only the displayed fields and actions may be changed.', 'smartcloud-static-publisher'), array('status' => 400));
     }
 
     private function invalidSurface(): \WP_Error
     {
-        return new \WP_Error('surface_invalid', __('The plugin returned an unsupported simplified surface.', 'smartcloud-wpsuite'), array('status' => 500));
+        return new \WP_Error('surface_invalid', __('The plugin returned an unsupported simplified surface.', 'smartcloud-static-publisher'), array('status' => 500));
     }
 
     /** Project a strictly bounded public contract, excluding unlisted provider data. */

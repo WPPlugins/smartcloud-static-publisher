@@ -57,13 +57,13 @@ final class AdminNavigation
         unset($item);
         unset($_wp_menu_nopriv[$parent], $_wp_submenu_nopriv[$parent][$parent]);
         if (!current_user_can('manage_options')) {
-            $this->addPage($parent, __('Overview', 'smartcloud-wpsuite'));
+            $this->addPage($parent, __('Overview', 'smartcloud-static-publisher'));
         }
         foreach ($submenu[$parent] ?? array() as $index => $item) {
             if (($item[2] ?? '') === $parent) {
-                $submenu[$parent][$index][0] = __('Overview', 'smartcloud-wpsuite');
+                $submenu[$parent][$index][0] = __('Overview', 'smartcloud-static-publisher');
                 $submenu[$parent][$index][1] = 'read';
-                $submenu[$parent][$index][3] = __('WP Suite Overview', 'smartcloud-wpsuite');
+                $submenu[$parent][$index][3] = __('WP Suite Overview', 'smartcloud-static-publisher');
             }
         }
 
@@ -89,7 +89,7 @@ final class AdminNavigation
             }
         }
         if (current_user_can('manage_options')) {
-            $this->addPage($parent . '-advanced', __('Platform Settings', 'smartcloud-wpsuite'));
+            $this->addPage($parent . '-advanced', __('Platform Settings', 'smartcloud-static-publisher'));
             $this->hideMenuRow($parent . '-advanced');
             add_action('load-' . get_plugin_page_hookname($parent . '-advanced', $parent), static function () use ($parent): void {
                 $args = array('page' => $parent . '-settings');
@@ -101,8 +101,8 @@ final class AdminNavigation
             $this->advancedUrls[] = admin_url('admin.php?page=' . $parent . '-settings');
             foreach ($submenu[$parent] ?? array() as $index => $item) {
                 if (($item[2] ?? '') === $parent . '-settings') {
-                    $submenu[$parent][$index][0] = __('Platform Settings', 'smartcloud-wpsuite');
-                    $submenu[$parent][$index][3] = __('Platform Settings', 'smartcloud-wpsuite');
+                    $submenu[$parent][$index][0] = __('Platform Settings', 'smartcloud-static-publisher');
+                    $submenu[$parent][$index][3] = __('Platform Settings', 'smartcloud-static-publisher');
                 }
             }
         }
@@ -276,7 +276,7 @@ final class AdminNavigation
         if (current_user_can('manage_options')) {
             $url = admin_url('admin.php?page=' . $parent . '-settings');
             if (!isset($seen[$url])) {
-                $groups['wpsuite-platform'] = array('label' => __('Platform', 'smartcloud-wpsuite'), 'links' => array(array('label' => __('Platform Settings', 'smartcloud-wpsuite'), 'url' => $url)));
+                $groups['wpsuite-platform'] = array('label' => __('Platform', 'smartcloud-static-publisher'), 'links' => array(array('label' => __('Platform Settings', 'smartcloud-static-publisher'), 'url' => $url)));
             }
         }
         return array(
@@ -372,7 +372,7 @@ final class AdminNavigation
             'rest_nonce' => wp_create_nonce('wp_rest'),
             'capabilities' => $public,
             'platform_links' => current_user_can('manage_options') ? array(array(
-                'label' => __('Platform Settings', 'smartcloud-wpsuite'),
+                'label' => __('Platform Settings', 'smartcloud-static-publisher'),
                 'url' => admin_url('admin.php?page=' . $parent . '-settings'),
             )) : array(),
             'discovery' => $view === 'overview' ? $this->discovery() : array(),
@@ -596,7 +596,7 @@ final class AdminNavigation
             }
             $action = null;
             if ($isInstalled && current_user_can('activate_plugins')) {
-                $action = array('label' => __('Manage plugin', 'smartcloud-wpsuite'), 'url' => self_admin_url('plugins.php'));
+                $action = array('label' => __('Manage plugin', 'smartcloud-static-publisher'), 'url' => self_admin_url('plugins.php'));
             } elseif (!$isInstalled && current_user_can('install_plugins') && wp_is_file_mod_allowed('plugins')) {
                 $action = array(
                     'label' => $entry['install_label'],
@@ -608,8 +608,8 @@ final class AdminNavigation
                 'description' => $entry['description'], 'state' => $isInstalled ? 'inactive' : 'not_installed',
                 'action' => $action,
                 'message' => $isInstalled
-                    ? __('This plugin is installed but is not active on this site.', 'smartcloud-wpsuite')
-                    : ($action === null ? __('Ask your site administrator to install this plugin.', 'smartcloud-wpsuite') : __('Continue in WordPress to review and install the plugin.', 'smartcloud-wpsuite')),
+                    ? __('This plugin is installed but is not active on this site.', 'smartcloud-static-publisher')
+                    : ($action === null ? __('Ask your site administrator to install this plugin.', 'smartcloud-static-publisher') : __('Continue in WordPress to review and install the plugin.', 'smartcloud-static-publisher')),
             );
         }
         return $cards;
@@ -619,11 +619,11 @@ final class AdminNavigation
     private function catalog(): array
     {
         return array(
-            array('id' => 'login-access', 'slug' => 'gatey', 'label' => __('Login & Access', 'smartcloud-wpsuite'), 'product' => 'Gatey', 'description' => __('Set up sign-in and protected access with Gatey.', 'smartcloud-wpsuite'), 'install_label' => __('Install Login & Access', 'smartcloud-wpsuite')),
-            array('id' => 'answers', 'slug' => 'smartcloud-ai-kit', 'label' => __('Answers', 'smartcloud-wpsuite'), 'product' => 'AI-Kit', 'description' => __('Answer visitor questions with a site-wide chatbot and an embeddable semantic search component. Connected features require additional setup.', 'smartcloud-wpsuite'), 'install_label' => __('Install AI-Kit for Answers', 'smartcloud-wpsuite')),
-            array('id' => 'ai-editing', 'slug' => 'smartcloud-agent-composer', 'label' => __('AI Editing', 'smartcloud-wpsuite'), 'product' => 'Agent Composer', 'description' => __('Let AI help edit WordPress within your site rules and permissions.', 'smartcloud-wpsuite'), 'install_label' => __('Install AI Editing', 'smartcloud-wpsuite')),
-            array('id' => 'forms-workflows', 'slug' => 'smartcloud-flow', 'label' => __('Forms & Workflows', 'smartcloud-wpsuite'), 'product' => 'Flow', 'description' => __('Build forms and connect their submissions to workflows.', 'smartcloud-wpsuite'), 'install_label' => __('Install Forms & Workflows', 'smartcloud-wpsuite')),
-            array('id' => 'static-publishing', 'slug' => 'smartcloud-static-publisher', 'label' => __('Static Publishing', 'smartcloud-wpsuite'), 'product' => 'Static Publisher', 'description' => __('Keep WordPress as your CMS and publish a static frontend.', 'smartcloud-wpsuite'), 'install_label' => __('Install Static Publishing', 'smartcloud-wpsuite')),
+            array('id' => 'login-access', 'slug' => 'gatey', 'label' => __('Login & Access', 'smartcloud-static-publisher'), 'product' => 'Gatey', 'description' => __('Set up sign-in and protected access with Gatey.', 'smartcloud-static-publisher'), 'install_label' => __('Install Login & Access', 'smartcloud-static-publisher')),
+            array('id' => 'answers', 'slug' => 'smartcloud-ai-kit', 'label' => __('Answers', 'smartcloud-static-publisher'), 'product' => 'AI-Kit', 'description' => __('Answer visitor questions with a site-wide chatbot and an embeddable semantic search component. Connected features require additional setup.', 'smartcloud-static-publisher'), 'install_label' => __('Install AI-Kit for Answers', 'smartcloud-static-publisher')),
+            array('id' => 'ai-editing', 'slug' => 'smartcloud-agent-composer', 'label' => __('AI Editing', 'smartcloud-static-publisher'), 'product' => 'Agent Composer', 'description' => __('Let AI help edit WordPress within your site rules and permissions.', 'smartcloud-static-publisher'), 'install_label' => __('Install AI Editing', 'smartcloud-static-publisher')),
+            array('id' => 'forms-workflows', 'slug' => 'smartcloud-flow', 'label' => __('Forms & Workflows', 'smartcloud-static-publisher'), 'product' => 'Flow', 'description' => __('Build forms and connect their submissions to workflows.', 'smartcloud-static-publisher'), 'install_label' => __('Install Forms & Workflows', 'smartcloud-static-publisher')),
+            array('id' => 'static-publishing', 'slug' => 'smartcloud-static-publisher', 'label' => __('Static Publishing', 'smartcloud-static-publisher'), 'product' => 'Static Publisher', 'description' => __('Keep WordPress as your CMS and publish a static frontend.', 'smartcloud-static-publisher'), 'install_label' => __('Install Static Publishing', 'smartcloud-static-publisher')),
         );
     }
 }
