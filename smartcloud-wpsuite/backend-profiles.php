@@ -437,6 +437,89 @@ final class BackendProfiles
         return self::status();
     }
 
+    /** Capture and validate the exact old public bodies while preview is still live. */
+    public static function captureFinalDomainSource(): array
+    {
+        self::assertEligible(); $registry = self::registry();
+        if (!$registry) throw new \RuntimeException('STALE_PROFILE');
+        $bodies = []; $hashes = []; $revisions = [];
+        foreach (['production' => 'prod', 'development' => 'dev'] as $id => $env) {
+            $record = $registry['profiles'][$id] ?? null;
+            if (!is_array($record)) throw new \RuntimeException('PROFILE_FINAL_SOURCE_MISMATCH');
+            $context = ['id' => $id, 'bindingRevision' => $record['bindingRevision']];
+            $settings = self::runWithContext($context, static fn() => self::settings());
+            $api = $id === 'production' ? 'https://api-prod.wpsuite.io' : 'https://api-dev.wpsuite.io';
+            if (!$settings || $settings->workspaceApiMode !== 'workspace' || $settings->platformApiBaseUrl !== $api || $settings->platformConfigUrl !== "https://prod.wpsuite.io/static/config/foundation/$env/config.json") throw new \RuntimeException('PROFILE_FINAL_SOURCE_MISMATCH');
+            $content = self::bootstrapBody($settings->platformConfigUrl);
+            self::assertIdentityUnchanged($record['identity'], self::validateBootstrap(['id' => $id] + $record, $settings, $content));
+            if (!is_string($record['assets']['binding'] ?? null) || !hash_equals($settings->connectionFingerprint(), $record['assets']['binding'])) throw new \RuntimeException('PROFILE_ASSET_BINDING_MISMATCH');
+            $bodies[$id] = $content; $hashes[$id] = hash('sha256', $content); $revisions[$id] = $record['bindingRevision'];
+        }
+        if (serialize(self::registry()) !== serialize($registry)) throw new \RuntimeException('PROFILE_PREIMAGE_MISMATCH');
+        return ['expectedGeneration' => $registry['generation'], 'registrySha256' => hash('sha256', serialize($registry)), 'sourceBodies' => $bodies, 'sourceSha256' => $hashes, 'bindingRevisions' => $revisions];
+    }
+
+    /** Operator-only final-domain transition. Caller must hold Publisher idle locks;
+     * hashes are from freshly reviewed registry and public configuration preimages. */
+    public static function migrateFinalDomains(array $body, callable $withIdleProfiles): array
+    {
+        self::assertEligible();
+        $registry = self::registry();
+        $expected = self::expectedGeneration($body);
+        if (!$registry || $registry['generation'] !== $expected) throw new \RuntimeException('STALE_PROFILE');
+        $registryHash = $body['registrySha256'] ?? null;
+        if (!is_string($registryHash) || !hash_equals(hash('sha256', serialize($registry)), $registryHash)) throw new \RuntimeException('PROFILE_PREIMAGE_MISMATCH');
+        $hashes = $body['contentSha256'] ?? null;
+        $sourceBodies = $body['sourceBodies'] ?? null;
+        if (!is_array($hashes) || array_keys($hashes) !== ['production', 'development']) throw new \InvalidArgumentException('INVALID_HASHES');
+        if (!is_array($sourceBodies) || array_keys($sourceBodies) !== ['production', 'development']) throw new \InvalidArgumentException('INVALID_SOURCE_BODIES');
+        $oldApis = ['production' => 'https://api-prod.wpsuite.io', 'development' => 'https://api-dev.wpsuite.io'];
+        $newApis = ['production' => 'https://api.wpsuite.io', 'development' => 'https://api-dev.wpsuite.io'];
+        $next = $registry; $contexts = [];
+        foreach (['production' => 'prod', 'development' => 'dev'] as $id => $env) {
+            $oldUrl = "https://prod.wpsuite.io/static/config/foundation/$env/config.json";
+            $newUrl = "https://wpsuite.io/static/config/foundation/$env/config.json";
+            $record = $registry['profiles'][$id] ?? null;
+            if (!is_array($record) || !is_array($hashes[$id] ?? null) || array_keys($hashes[$id]) !== ['old', 'new']) throw new \InvalidArgumentException('INVALID_HASHES');
+            $context = ['id' => $id, 'bindingRevision' => $record['bindingRevision']]; $contexts[] = $context;
+            $settings = self::runWithContext($context, static fn() => self::settings());
+            if (!$settings || $settings->workspaceApiMode !== 'workspace' || $settings->platformApiBaseUrl !== $oldApis[$id] || $settings->platformConfigUrl !== $oldUrl) throw new \RuntimeException('PROFILE_FINAL_SOURCE_MISMATCH');
+            $oldBody = $sourceBodies[$id];
+            if (!is_string($oldBody) || strlen($oldBody) > 524288) throw new \InvalidArgumentException('INVALID_SOURCE_BODIES');
+            $newBody = self::bootstrapBody($newUrl);
+            foreach (['old' => $oldBody, 'new' => $newBody] as $which => $content) {
+                $hash = $hashes[$id][$which];
+                if (!is_string($hash) || !hash_equals(hash('sha256', $content), $hash)) throw new \RuntimeException('PROFILE_PREIMAGE_MISMATCH');
+            }
+            self::assertIdentityUnchanged($record['identity'], self::validateBootstrap(['id' => $id] + $record, $settings, $oldBody));
+            if (!is_string($record['assets']['binding'] ?? null) || !hash_equals($settings->connectionFingerprint(), $record['assets']['binding'])) throw new \RuntimeException('PROFILE_ASSET_BINDING_MISMATCH');
+            $candidate = clone $settings; $candidate->platformApiBaseUrl = $newApis[$id]; $candidate->platformConfigUrl = $newUrl;
+            $identity = self::validateBootstrap(['id' => $id] + $record, $candidate, $newBody);
+            $expectedIdentity = $record['identity'];
+            if ($id === 'production') { $expectedIdentity['baseUrl'] = 'https://wpsuite.io'; $expectedIdentity['foundationApiBaseUrl'] = $newApis[$id]; }
+            self::assertIdentityUnchanged($expectedIdentity, $identity);
+            $sealed = SiteKeyStorage::encode($candidate); $sealedKey = is_object($sealed) ? $sealed->siteKey : $sealed['siteKey'];
+            $connection = $record['connection'];
+            if (is_object($connection)) { $connection = clone $connection; $connection->platformApiBaseUrl = $newApis[$id]; $connection->platformConfigUrl = $newUrl; $connection->siteKey = $sealedKey; }
+            else { $connection['platformApiBaseUrl'] = $newApis[$id]; $connection['platformConfigUrl'] = $newUrl; $connection['siteKey'] = $sealedKey; }
+            $next['profiles'][$id]['connection'] = $connection;
+            $next['profiles'][$id]['identity'] = $identity;
+            // The encrypted config and licence were fetched for the preview
+            // binding. Do not advertise them as valid for the new host: the
+            // ordinary native refresh must fetch fresh assets after cutover.
+            $next['profiles'][$id]['assets'] = [];
+        }
+        self::assertSeparateIdentities($next);
+        $next['generation']++; $committed = false;
+        $commit = static function () use ($expected, $next, $registryHash, &$committed): void {
+            if ($committed) throw new \RuntimeException('PROFILE_MIGRATION_REPEATED');
+            if (!hash_equals($registryHash, hash('sha256', serialize(self::registry())))) throw new \RuntimeException('PROFILE_PREIMAGE_MISMATCH');
+            self::commit($expected, $next, $registryHash); $committed = true;
+        };
+        if ($withIdleProfiles($contexts, $commit) !== true || !$committed) throw new \RuntimeException('PROFILE_MIGRATION_GUARD_FAILED');
+        return self::status();
+    }
+
     /** Ordinary Hub connection saves update only the captured profile and preserve the other one. */
     public static function saveConnection(SiteSettings $settings): bool
     {
@@ -572,7 +655,7 @@ final class BackendProfiles
         return true;
     }
 
-    private static function commit(int $expected, array $next): void
+    private static function commit(int $expected, array $next, ?string $preimageHash = null): void
     {
         global $wpdb;
         $lock = 'wpsuite-profiles-' . substr(hash('sha256', $wpdb->options), 0, 36);
@@ -581,6 +664,7 @@ final class BackendProfiles
             wp_cache_delete(self::OPTION, 'options'); wp_cache_delete('alloptions', 'options');
             $current = self::registry();
             if (($current['generation'] ?? 0) !== $expected || ($current['storageRevision'] ?? 0) !== ($next['storageRevision'] ?? 0)) throw new \RuntimeException('STALE_PROFILE');
+            if ($preimageHash !== null && !hash_equals($preimageHash, hash('sha256', serialize($current)))) throw new \RuntimeException('PROFILE_PREIMAGE_MISMATCH');
             if ($current === null) {
                 $ownerContext = ['id' => $next['legacyStateOwner'], 'bindingRevision' => $next['legacyBindingRevision']];
                 if (apply_filters('smartcloud_wpsuite_backend_profile_initialization_check', true, $ownerContext) !== true) throw new \RuntimeException('PROFILE_INITIALIZATION_BLOCKED');
